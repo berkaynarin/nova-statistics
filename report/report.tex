@@ -1,0 +1,435 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+
+\graphicspath{{../reports/figures/}}
+
+\begin{document}
+
+\title{How Well Do Nutrient Profiles Separate NOVA Processing Groups? A Statistical Analysis of Open Food Facts}
+
+\author{\IEEEauthorblockN{Berkay Narin}
+\IEEEauthorblockA{Computer Engineering MSc\\
+Gebze Technical University\\
+Istanbul, Turkey\\
+b.narin2026@gtu.edu.tr}}
+
+\maketitle
+
+\section{Introduction}
+
+NOVA is a system that puts foods into four groups by how much they are processed \cite{monteiro}. It does not look at the nutrients of the food. In this project I wanted to see if the nutrient values on the label can still separate these groups.
+
+I used product data from Open Food Facts \cite{off}. After cleaning the data, I looked at the correlations and the Fisher distances of the features. Then I used PCA, LDA and four clustering and visualization methods to see how the groups are placed. At the end, I used a t-test to compare the sugar content of two groups.
+
+\section{Dataset}
+
+Open Food Facts is an open database where volunteers enter the information on food labels. I downloaded the full CSV export on 17 December 2026. It contains 4,968,751 products.
+
+The class label is the NOVA group. There are four classes: unprocessed or minimally processed foods (NOVA~1), processed culinary ingredients such as oil, sugar and salt (NOVA~2), processed foods (NOVA~3) and ultra-processed foods (NOVA~4). Open Food Facts finds the group from the ingredient list, so I did not use the ingredients as features.
+
+There are 8 numeric features, all per 100~g: energy (kcal), fat, saturated fat, carbohydrates, sugars, fiber, protein and salt (g). In the European Union, all of them except fiber must be on the label \cite{eu}.
+
+Table~\ref{tab:preparation} shows how I prepared the data. I used the products sold in France, because France has many products with a NOVA group and the most NOVA~2 products. I kept only the products that have all 8 values, and I did not fill in missing values.
+
+\begin{table*}[!t]
+\caption{Products Left After Each Preparation Step}
+\label{tab:preparation}
+\centering
+\footnotesize
+\begin{tabular}{lrrrrr}
+\toprule
+Step & Products & NOVA 1 & NOVA 2 & NOVA 3 & NOVA 4 \\
+\midrule
+All products & 4,968,751 & -- & -- & -- & -- \\
+Sold in France & 1,307,666 & -- & -- & -- & -- \\
+Has a NOVA group & 350,537 & 46,193 & 31,288 & 74,544 & 198,512 \\
+Repeated barcodes removed & 350,526 & 46,192 & 31,288 & 74,540 & 198,506 \\
+Has all values except fiber & 309,610 & 40,677 & 16,031 & 68,166 & 184,736 \\
+Has fiber & 233,710 & 37,035 & 8,567 & 57,015 & 131,093 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Fiber is often missing. This step removed 47\% of NOVA~2 but only 9\% of NOVA~1, so the results are only about products that have a fiber value.
+
+The final table has 233,710 products. The classes are not balanced (Fig.~\ref{fig:classes}). More than half of the products are in NOVA~4, and only 3.7\% are in NOVA~2.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{class_distribution}
+\caption{Number of products in each NOVA group.}
+\label{fig:classes}
+\end{figure}
+
+Table~\ref{tab:medians} shows the median values. NOVA~2 has very high energy and fat, because it contains many oils. NOVA~3 and NOVA~4 look similar, but NOVA~4 has more carbohydrates and sugars.
+
+\begin{table}[!t]
+\caption{Median Values per 100 g, Before Data Cleaning}
+\label{tab:medians}
+\centering
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Nutrient & NOVA 1 & NOVA 2 & NOVA 3 & NOVA 4 \\
+\midrule
+Energy (kcal) & 122 & 725 & 242 & 258 \\
+Fat (g) & 1.10 & 80.00 & 10.00 & 8.90 \\
+Saturated fat (g) & 0.20 & 9.00 & 2.00 & 2.40 \\
+Carbohydrates (g) & 10.60 & 0.50 & 9.10 & 25.00 \\
+Sugars (g) & 3.00 & 0.40 & 1.90 & 6.60 \\
+Fiber (g) & 1.90 & 0.00 & 1.50 & 1.40 \\
+Protein (g) & 5.31 & 0.00 & 7.20 & 6.00 \\
+Salt (g) & 0.02 & 0.00 & 0.84 & 0.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Method}
+
+\subsection{Data Cleaning}
+
+First, I removed the products with impossible values: negative values, more than 100~g of a nutrient or of all nutrients together, more than 900~kcal, more saturated fat than fat, or more sugars than carbohydrates. I allowed a difference of 0.5~g, because the values on labels are rounded.
+
+Then I removed outliers. The common IQR rule was not suitable, because it would remove 88.4\% of NOVA~2. Oils, sugar and salt are very different from other foods, but they are not errors. I used Isolation Forest \cite{iforest} instead. It looks at all 8 features together. I ran it separately for each class and removed 1\% of each class. The 1\% is my own choice.
+
+\subsection{Correlation and Fisher Distance}
+
+I used Spearman correlation \cite{spearman}, because the features are skewed and the NOVA group is an ordered label.
+
+For the next steps I converted the features to z-scores, so that they all have mean 0 and standard deviation 1. Then I calculated the Fisher distance \cite{fisher} of each feature. It is the variance between the classes divided by the variance inside the classes. A higher value means that the feature separates the classes better. I calculated one value for all four classes together.
+
+\subsection{PCA and LDA}
+
+PCA \cite{pearson} finds the directions where the data changes most and does not use the class labels. I applied it to the z-scores and calculated the Fisher distance of each component. LDA \cite{fisher} uses the class labels. I used it to reduce the z-scores to two dimensions, LD1 and LD2.
+
+To compare the two methods, I used the silhouette score \cite{silhouette}. It is between $-1$ and 1, and a higher score means that the classes are better separated.
+
+All calculations use all products of the clean data. The scatter plots show only 2,000 random products per class, because otherwise NOVA~4 would cover the other classes.
+
+\subsection{Clustering and Visualization}
+
+I used K-Means \cite{kmeans} and DBSCAN \cite{dbscan} on the first two principal components. K-Means has 4 clusters, because there are 4 classes. For DBSCAN I used a radius of 0.15 and at least 50 products.
+
+I used t-SNE \cite{tsne} and a self-organizing map (SOM) \cite{som} on the original 8 features, without z-scores. The perplexity of t-SNE is 30 and the SOM has $20 \times 20$ nodes. The NOVA groups are used only for the colors in the plots.
+
+\subsection{Hypothesis Test}
+
+I tested if NOVA~3 and NOVA~4 have the same mean sugar content. I chose sugars because these two classes differ most in this feature. $H_0$ says that the two means are equal, and $H_1$ says that they are different. I took 36 random products from NOVA~3 and 64 from NOVA~4 and used Welch's t-test \cite{welch}, which does not need equal variances. The significance level is 0.05.
+
+\subsection{Tools}
+
+I used Python with pandas \cite{pandas}, NumPy \cite{numpy}, scikit-learn \cite{sklearn}, MiniSom \cite{minisom}, SciPy \cite{scipy}, Matplotlib \cite{matplotlib} and seaborn \cite{seaborn}. The random seed is 42 everywhere.
+
+\section{Results}
+
+\subsection{Distributions and Data Cleaning}
+
+Fig.~\ref{fig:box-before} shows the features before cleaning. Most of them are right-skewed: most products have a small amount, but some have very large amounts. Many of these large values are real foods, such as oil, sugar and salt.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{boxplots_before_cleaning}
+\caption{Boxplots of the features before cleaning. 263 products have a value outside the axes.}
+\label{fig:box-before}
+\end{figure*}
+
+Table~\ref{tab:cleaning} shows how many products were removed. Most of the impossible products (4,357 of 4,908) have more than 100~g of nutrients in total. The outliers are mostly unusual but real foods, for example chocolate products in NOVA~3 and NOVA~4. In total, 3.08\% of the products were removed, and 226,512 are left.
+
+\begin{table}[!t]
+\caption{Products Removed in Data Cleaning}
+\label{tab:cleaning}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+ & NOVA 1 & NOVA 2 & NOVA 3 & NOVA 4 & Total \\
+\midrule
+Before cleaning & 37,035 & 8,567 & 57,015 & 131,093 & 233,710 \\
+Impossible values & 758 & 333 & 1,253 & 2,564 & 4,908 \\
+Outliers & 363 & 83 & 558 & 1,286 & 2,290 \\
+Clean data & 35,914 & 8,151 & 55,204 & 127,243 & 226,512 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After cleaning, the boxes look almost the same (Fig.~\ref{fig:box-after}), but the standard deviations are much smaller. For example, the standard deviation of protein went from 85.2~g to 8.5~g. The features are still skewed.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{boxplots_after_cleaning}
+\caption{Boxplots of the features after cleaning.}
+\label{fig:box-after}
+\end{figure*}
+
+\subsection{Correlation}
+
+Fig.~\ref{fig:correlation} shows the correlations. The strongest one is between fat and saturated fat (0.92). Energy and fat (0.76), carbohydrates and sugars (0.69), and energy and saturated fat (0.67) are also strongly related. This is expected, because saturated fat is a part of fat, sugars are a part of carbohydrates, and fat has a lot of energy.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{correlation_matrix}
+\caption{Spearman correlations of the features and the NOVA group.}
+\label{fig:correlation}
+\end{figure}
+
+The correlations with the NOVA group are all weak. The highest ones are salt (0.30) and sugars (0.28). So more processed products usually have a bit more salt and sugar. Protein and fiber have almost no correlation with the NOVA group.
+
+\subsection{Fisher Distance}
+
+Fat has the highest Fisher distance, followed by energy and saturated fat (Table~\ref{tab:fisher}). But all values are low, so no single nutrient can separate the four classes.
+
+\begin{table}[!t]
+\caption{Fisher Distance and Mean Z-Score of Each Class}
+\label{tab:fisher}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Feature & Fisher & NOVA 1 & NOVA 2 & NOVA 3 & NOVA 4 \\
+\midrule
+Fat & 0.234 & $-0.42$ & 2.10 & 0.07 & $-0.05$ \\
+Energy & 0.131 & $-0.39$ & 1.59 & $-0.05$ & 0.03 \\
+Saturated fat & 0.110 & $-0.48$ & 1.29 & 0.09 & 0.01 \\
+Sugars & 0.088 & $-0.38$ & 0.71 & $-0.28$ & 0.19 \\
+Protein & 0.042 & 0.04 & $-0.88$ & 0.21 & $-0.05$ \\
+Fiber & 0.040 & 0.39 & $-0.58$ & 0.00 & $-0.07$ \\
+Carbohydrates & 0.033 & $-0.11$ & 0.04 & $-0.27$ & 0.15 \\
+Salt & 0.022 & $-0.22$ & 0.59 & 0.08 & $-0.01$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The mean values in the table show that the first three features mainly separate NOVA~2 from the others. NOVA~3 and NOVA~4 are close to each other in all features.
+
+Salt had the highest correlation with the NOVA group, but it has the lowest Fisher distance. The reason is that NOVA~2 contains both table salt and oils with almost no salt, so the variance inside this class is very large.
+
+\subsection{PCA}
+
+The first two components have 55.1\% of the variance (Table~\ref{tab:pca}). The best component is PC1 with a Fisher distance of 0.151. This is lower than fat alone (0.234), so PCA did not give a better separation than the best original feature.
+
+\begin{table}[!t]
+\caption{Eigenvalues and Fisher Distances of the Components}
+\label{tab:pca}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Component & Eigenvalue & Variance (\%) & Fisher distance \\
+\midrule
+PC1 & 2.562 & 32.0 & 0.151 \\
+PC2 & 1.843 & 23.0 & 0.046 \\
+PC3 & 1.181 & 14.8 & 0.121 \\
+PC4 & 0.981 & 12.3 & 0.033 \\
+PC5 & 0.741 & 9.3 & 0.035 \\
+PC6 & 0.399 & 5.0 & 0.014 \\
+PC7 & 0.281 & 3.5 & 0.034 \\
+PC8 & 0.011 & 0.1 & 0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pca_pc1_pc2}
+\caption{Products on PC1 and PC2.}
+\label{fig:pca12}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{pca_pc7_pc8}
+\caption{Products on PC7 and PC8. 66 of the 8,000 products are outside the PC8 axis.}
+\label{fig:pca78}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{lda_ld1_ld2}
+\caption{Products on LD1 and LD2.}
+\label{fig:lda}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{kmeans}
+\caption{K-Means clusters (left) and NOVA groups (right).}
+\label{fig:kmeans}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{dbscan}
+\caption{DBSCAN clusters (left) and NOVA groups (right).}
+\label{fig:dbscan}
+\end{figure*}
+
+The eigenvalues and the Fisher distances are only partly related. PC1 is the highest and PC8 is the lowest in both. But PC3 has a smaller eigenvalue than PC2 and a higher Fisher distance. This is because PCA does not know the classes, so a component with a large variance does not always separate them well.
+
+Fig.~\ref{fig:pca12} shows the two most important components. NOVA~2 is the easiest class to see. It has three branches: fats at the bottom right, sugars at the top and salt at the bottom left. The other three classes overlap in the middle.
+
+On the two least important components (Fig.~\ref{fig:pca78}), the classes are almost on top of each other. Only some NOVA~2 products can be seen at the two ends of PC7.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{tsne}
+\caption{t-SNE map of the original features.}
+\label{fig:tsne}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{som}
+\caption{Products on the SOM nodes. The points are moved a little so that they do not cover each other.}
+\label{fig:som}
+\end{figure}
+
+\subsection{LDA}
+
+In the LDA plot (Fig.~\ref{fig:lda}), most fats and salt of NOVA~2 are on the right side, away from the other classes. The other three classes are a bit better ordered than in the PCA plot, but they still overlap a lot.
+
+The silhouette scores in Table~\ref{tab:silhouette} show the same thing. LDA is better than PCA, but the difference is small. Both total scores are below zero, which means that the classes overlap in both plots.
+
+\begin{table}[!t]
+\caption{Mean Silhouette Scores}
+\label{tab:silhouette}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+ & PCA & LDA \\
+\midrule
+NOVA 1 & 0.158 & 0.070 \\
+NOVA 2 & $-0.053$ & 0.013 \\
+NOVA 3 & $-0.110$ & 0.008 \\
+NOVA 4 & $-0.098$ & $-0.101$ \\
+All products & $-0.059$ & $-0.043$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Clustering and Visualization}
+
+The K-Means clusters show types of food and not NOVA groups (Fig.~\ref{fig:kmeans}). Cluster~0 has low-energy products, cluster~1 has products with many carbohydrates, cluster~2 has fatty products and cluster~3 has sugary products. All four classes are in every cluster (Table~\ref{tab:kmeans}).
+
+\begin{table}[!t]
+\caption{Number of Products in the K-Means Clusters}
+\label{tab:kmeans}
+\centering
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+ & NOVA 1 & NOVA 2 & NOVA 3 & NOVA 4 \\
+\midrule
+Cluster 0 & 22,349 & 1,083 & 31,320 & 67,156 \\
+Cluster 1 & 9,560 & 25 & 10,325 & 39,494 \\
+Cluster 2 & 2,684 & 4,414 & 11,268 & 8,493 \\
+Cluster 3 & 1,321 & 2,629 & 2,291 & 12,100 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+DBSCAN put 97.5\% of the products into one large cluster (Fig.~\ref{fig:dbscan}), because there is no empty space between the classes. The other four clusters are small and contain almost only fats and salt from NOVA~2.
+
+In the t-SNE map (Fig.~\ref{fig:tsne}), NOVA~2 has small groups, mostly at the edge. The largest one, on the right, contains fats. NOVA~1 also has some regions of its own, for example cereals at the top. NOVA~3 and NOVA~4 are mixed in most of the map.
+
+The SOM gives a similar result (Fig.~\ref{fig:som}). NOVA~2 is at the corners and the top edge of the map, and NOVA~1 has a group of cereals and a group of fruit and juices. NOVA~3 and NOVA~4 are mixed again.
+
+So all four methods group the products by type of food and not by processing level.
+
+\subsection{Hypothesis Test}
+
+The result of the test is $t = -4.28$ and $p = 0.00005$, with 85.8 degrees of freedom. The p-value is smaller than 0.05, so I rejected $H_0$. The mean sugar content of NOVA~3 and NOVA~4 is different, and it is higher in NOVA~4 (Table~\ref{tab:ttest}).
+
+\begin{table}[!t]
+\caption{Sugar Content (g per 100 g) of the Two Samples}
+\label{tab:ttest}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+ & Products & Mean & Standard deviation \\
+\midrule
+NOVA 3 & 36 & 3.60 & 6.16 \\
+NOVA 4 & 64 & 14.05 & 17.72 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This does not mean that sugars can separate the two classes. The test only compares the means. The products inside each class are very different from each other, so the two classes still overlap.
+
+\section{Conclusion}
+
+The nutrient values separate the NOVA groups only weakly. The best feature is fat, but its Fisher distance is only 0.234. NOVA~2 is the easiest class to separate, because it contains oils, sugar and salt. NOVA~3 and NOVA~4 were mixed in PCA, LDA and all clustering results. The t-test showed that their mean sugar content is different, but this is not enough to separate them. The clusters mostly showed the type of food and not how much it is processed.
+
+There are some limitations. I used only products that are sold in France and have a fiber value. The values are entered by volunteers and the NOVA group is calculated automatically, so there can be errors in both. Also, 27.0\% of the products had the same 8 values as another product before cleaning. Finally, t-SNE and SOM used the data without z-scores, so energy has the largest effect on their results.
+
+\begin{thebibliography}{20}
+
+\bibitem{monteiro}
+C.~A. Monteiro \emph{et al.}, ``Ultra-processed foods: What they are and how to identify them,'' \emph{Public Health Nutr.}, vol.~22, no.~5, pp. 936--941, 2019.
+
+\bibitem{off}
+Open Food Facts, ``Open Food Facts database.'' Accessed: Dec. 17, 2026. [Online]. Available: \url{https://world.openfoodfacts.org/data}
+
+\bibitem{eu}
+European Parliament and Council of the European Union, ``Regulation (EU) No 1169/2011 on the provision of food information to consumers,'' \emph{Off. J. Eur. Union}, vol. L~304, pp. 18--63, Nov. 2011.
+
+\bibitem{iforest}
+F.~T. Liu, K.~M. Ting, and Z.-H. Zhou, ``Isolation forest,'' in \emph{Proc. 8th IEEE Int. Conf. Data Mining}, 2008, pp. 413--422.
+
+\bibitem{spearman}
+C. Spearman, ``The proof and measurement of association between two things,'' \emph{Amer. J. Psychol.}, vol.~15, no.~1, pp. 72--101, 1904.
+
+\bibitem{fisher}
+R.~A. Fisher, ``The use of multiple measurements in taxonomic problems,'' \emph{Ann. Eugenics}, vol.~7, no.~2, pp. 179--188, 1936.
+
+\bibitem{pearson}
+K. Pearson, ``On lines and planes of closest fit to systems of points in space,'' \emph{London, Edinburgh, Dublin Philos. Mag. J. Sci.}, vol.~2, no.~11, pp. 559--572, 1901.
+
+\bibitem{silhouette}
+P.~J. Rousseeuw, ``Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,'' \emph{J. Comput. Appl. Math.}, vol.~20, pp. 53--65, 1987.
+
+\bibitem{kmeans}
+J. MacQueen, ``Some methods for classification and analysis of multivariate observations,'' in \emph{Proc. 5th Berkeley Symp. Math. Statist. Probab.}, vol.~1, 1967, pp. 281--297.
+
+\bibitem{dbscan}
+M. Ester, H.-P. Kriegel, J. Sander, and X. Xu, ``A density-based algorithm for discovering clusters in large spatial databases with noise,'' in \emph{Proc. 2nd Int. Conf. Knowl. Discovery Data Mining}, 1996, pp. 226--231.
+
+\bibitem{tsne}
+L. van~der Maaten and G. Hinton, ``Visualizing data using t-SNE,'' \emph{J. Mach. Learn. Res.}, vol.~9, pp. 2579--2605, 2008.
+
+\bibitem{som}
+T. Kohonen, ``Self-organized formation of topologically correct feature maps,'' \emph{Biol. Cybern.}, vol.~43, no.~1, pp. 59--69, 1982.
+
+\bibitem{welch}
+B.~L. Welch, ``The generalization of `Student's' problem when several different population variances are involved,'' \emph{Biometrika}, vol.~34, no.~1--2, pp. 28--35, 1947.
+
+\bibitem{pandas}
+W. McKinney, ``Data structures for statistical computing in Python,'' in \emph{Proc. 9th Python Sci. Conf.}, 2010, pp. 56--61.
+
+\bibitem{numpy}
+C.~R. Harris \emph{et al.}, ``Array programming with NumPy,'' \emph{Nature}, vol. 585, pp. 357--362, 2020.
+
+\bibitem{sklearn}
+F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol.~12, pp. 2825--2830, 2011.
+
+\bibitem{minisom}
+G. Vettigli, ``MiniSom: Minimalistic and NumPy-based implementation of the self organizing map,'' 2018. [Online]. Available: \url{https://github.com/JustGlowing/minisom}
+
+\bibitem{scipy}
+P. Virtanen \emph{et al.}, ``SciPy 1.0: Fundamental algorithms for scientific computing in Python,'' \emph{Nature Methods}, vol.~17, pp. 261--272, 2020.
+
+\bibitem{matplotlib}
+J.~D. Hunter, ``Matplotlib: A 2D graphics environment,'' \emph{Comput. Sci. Eng.}, vol.~9, no.~3, pp. 90--95, 2007.
+
+\bibitem{seaborn}
+M.~L. Waskom, ``seaborn: Statistical data visualization,'' \emph{J. Open Source Softw.}, vol.~6, no.~60, Art. no. 3021, 2021.
+
+\end{thebibliography}
+
+\end{document}
