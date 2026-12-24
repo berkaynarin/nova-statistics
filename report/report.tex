@@ -28,7 +28,7 @@ I used product data from Open Food Facts \cite{off}. After cleaning the data, I 
 
 Open Food Facts is an open database where volunteers enter the information on food labels. I downloaded the full CSV export on 17 December 2026. It contains 4,968,751 products.
 
-The class label is the NOVA group. There are four classes: unprocessed or minimally processed foods (NOVA~1), processed culinary ingredients such as oil, sugar and salt (NOVA~2), processed foods (NOVA~3) and ultra-processed foods (NOVA~4). Open Food Facts finds the group from the ingredient list, so I did not use the ingredients as features.
+The class label is the NOVA group. There are four classes: unprocessed or minimally processed foods (NOVA~1), processed culinary ingredients such as oil, sugar and salt (NOVA~2), processed foods (NOVA~3) and ultra-processed foods (NOVA~4). Open Food Facts finds the group from the ingredients and the category of the product, so I did not use them as features.
 
 There are 8 numeric features, all per 100~g: energy (kcal), fat, saturated fat, carbohydrates, sugars, fiber, protein and salt (g). In the European Union, all of them except fiber must be on the label \cite{eu}.
 
@@ -339,7 +339,7 @@ In the t-SNE map (Fig.~\ref{fig:tsne}), NOVA~2 has small groups, mostly at the e
 
 The SOM gives a similar result (Fig.~\ref{fig:som}). NOVA~2 is at the corners and the top edge of the map, and NOVA~1 has a group of cereals and a group of fruit and juices. NOVA~3 and NOVA~4 are mixed again.
 
-So all four methods group the products by type of food and not by processing level.
+So none of the four methods finds the NOVA groups. When they separate products, it is mostly by type of food.
 
 \subsection{Hypothesis Test}
 
