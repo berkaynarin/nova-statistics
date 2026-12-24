@@ -2,13 +2,13 @@
 
 ## Distributions
 
-Figure 2 shows a boxplot of each feature before cleaning. Energy is the most balanced feature, with a median of 251 kcal near the middle of the box. Carbohydrates have the widest spread: the middle half of the products lies between 3.9 g and 53 g. The other six features are strongly right-skewed. Most products contain little of the nutrient, and a long tail reaches the physical limit. Many of these extreme values belong to real foods, such as oils, sugar and table salt.
+Figure 2 shows a boxplot of each feature before cleaning. Energy is the most balanced feature. Its median is 251 kcal, close to the middle of the box. Carbohydrates have the widest box: half of the products are between 3.9 g and 53 g. The other six features are strongly right-skewed. Most products have a small amount of the nutrient, but a few have very large amounts, up to the limit of 100 g. Many of these extreme values are real foods, such as oils, sugar and table salt.
 
 **Figure 2.** Boxplots of the 8 features before cleaning. The axes stop at 900 kcal and 100 g; 263 products have at least one value outside these limits (`reports/figures/boxplots_before_cleaning.pdf`).
 
 ## Impossible values
 
-We first removed records that cannot be correct for any product: negative values, a single nutrient above 100 g, a sum of nutrients above 100 g, energy above 900 kcal (the energy of pure fat), saturated fat above total fat, and sugars above total carbohydrates. The sum covers fat, carbohydrates, fiber, protein and salt; saturated fat and sugars are already part of fat and carbohydrates. A tolerance of 0.5 g was allowed for rounding in all rules that compare grams. These rules removed 4,908 products (2.10%).
+First, we removed the products with values that are not possible. These are negative values, a single nutrient above 100 g, a sum of nutrients above 100 g, energy above 900 kcal (the energy of pure fat), more saturated fat than fat, and more sugars than carbohydrates. The sum includes fat, carbohydrates, fiber, protein and salt. Saturated fat and sugars are not added, because they are already part of fat and carbohydrates. In the rules that compare grams, we allowed a difference of 0.5 g for rounding. In total, these rules removed 4,908 products (2.10%).
 
 **Table 3.** Products breaking each rule. A product can break more than one rule.
 
@@ -21,17 +21,17 @@ We first removed records that cannot be correct for any product: negative values
 | Saturated fat above fat | 36 | 2 | 28 | 68 | 134 |
 | Sugars above carbohydrates | 36 | 15 | 122 | 110 | 283 |
 
-Most of these products break the sum rule, and 3,664 of the 4,357 exceed 100 g only when fiber is added. This pattern is expected when a label counts fiber as part of carbohydrates, as in the United States, whereas European labels list the two separately. Removing these products also keeps the definition of carbohydrates consistent.
+Most of these products break the sum rule. In 3,664 of the 4,357 cases, the sum is above 100 g only when we add fiber. This can happen when a label counts fiber as part of the carbohydrates, as in the United States. European labels list them separately. By removing these products, we also make sure that carbohydrates mean the same thing for all products.
 
 ## Outliers
 
-The common interquartile range (IQR) rule, applied to the whole data set, would remove 88.4% of NOVA 2, because culinary ingredients such as oils, sugar and salt are extreme compared with other foods. We used Isolation Forest [4] instead. This method splits the data at random and flags the observations that are isolated after few splits, taking all 8 features into account together. It was applied separately within each NOVA group, so that each product was compared only with products of its own class. The proportion of outliers was set to 1% per class; it is a choice, not an estimate of the number of errors.
+A common way to find outliers is the interquartile range (IQR) rule. On our data, this rule would remove 88.4% of NOVA 2, because oils, sugar and salt are very different from other foods. We therefore used Isolation Forest [4]. This method splits the data at random and looks at all 8 features together. A product that is separated from the others after only a few splits is marked as an outlier. We applied the method to each NOVA group separately, so each product was compared only with its own class. We set the share of outliers to 1% in each class. This number is our choice and does not tell us how many errors there are.
 
-The 2,290 flagged products are mostly unusual foods rather than data entry errors. Their median is 588 kcal, 49 g of fat and 6.3 g of fiber per 100 g, compared with 244 kcal, 6.7 g and 1.3 g among the products that were kept. Chocolate products are the most frequent known category among the outliers of NOVA 3 and NOVA 4. The clean data therefore describe typical products of each class.
+Most of the 2,290 outliers are unusual foods and not data entry errors. Their medians are 588 kcal, 49 g of fat and 6.3 g of fiber per 100 g. For the products that we kept, they are 244 kcal, 6.7 g and 1.3 g. Among the outliers of NOVA 3 and NOVA 4 with a known category, chocolate products are the most common. The clean data therefore show the typical products of each class.
 
 ## Result
 
-Cleaning removed 7,198 products (3.08%) and left 226,512 (Table 4). The class proportions barely changed.
+Cleaning removed 7,198 products (3.08%), and 226,512 products are left (Table 4). The class shares are almost the same as before.
 
 **Table 4.** Products removed in each cleaning step.
 
@@ -43,7 +43,7 @@ Cleaning removed 7,198 products (3.08%) and left 226,512 (Table 4). The class pr
 | Clean data | 35,914 | 8,151 | 55,204 | 127,243 | 226,512 |
 | Removed (%) | 3.03 | 4.86 | 3.18 | 2.94 | 3.08 |
 
-Figure 3 shows the boxplots after cleaning. The boxes hardly move, because medians and quartiles are not sensitive to a few wrong values: the median energy changes from 251 to 244 kcal and the median fat from 7.1 to 6.7 g. The means and standard deviations, however, become usable; the standard deviation of protein, for example, falls from 85.2 g to 8.5 g. The distributions remain right-skewed, most strongly for salt (skewness 17.7) and fiber (5.8), and many products still lie beyond the whiskers. These are real foods, and they are kept.
+Figure 3 shows the boxplots after cleaning. The boxes are almost the same, because a few wrong values do not change the median and the quartiles much. The median energy goes from 251 to 244 kcal and the median fat from 7.1 to 6.7 g. The means and standard deviations change much more. For example, the standard deviation of protein falls from 85.2 g to 8.5 g. The features are still right-skewed, mostly salt (skewness 17.7) and fiber (5.8), and many products are still outside the whiskers. We kept them because they are real foods.
 
 **Figure 3.** Boxplots of the 8 features after cleaning (`reports/figures/boxplots_after_cleaning.pdf`).
 

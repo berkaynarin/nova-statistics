@@ -2,15 +2,15 @@
 
 ## Normalization
 
-The features have different units and ranges: energy reaches 900 kcal, while most products contain less than 2 g of salt. We therefore converted every feature to z-scores by subtracting its mean and dividing by its standard deviation, both computed from the clean data. After this step, every feature has mean 0 and standard deviation 1. The z-score changes the scale of a feature but not the shape of its distribution, so the features remain right-skewed.
+The features have different units and ranges. Energy goes up to 900 kcal, but most products have less than 2 g of salt. We therefore converted each feature to z-scores: we subtracted the mean and divided by the standard deviation of the clean data. After this step, each feature has mean 0 and standard deviation 1. The z-score only changes the scale and not the shape of the distribution, so the features are still right-skewed.
 
 ## Fisher distance
 
-The Fisher distance [6] measures how well a single feature separates the classes. We used one score for all four classes, defined as the ratio of the variance between the classes to the variance within them. For feature $j$,
+The Fisher distance [6] shows how well one feature separates the classes. We calculated one score for all four classes. It is the variance between the classes divided by the variance within the classes. For feature $j$,
 
 $$F_j = \frac{\sum_{k=1}^{4} n_k (\mu_{kj} - \mu_j)^2}{\sum_{k=1}^{4} n_k \sigma_{kj}^2}$$
 
-where $n_k$ is the number of products in class $k$, $\mu_{kj}$ and $\sigma_{kj}^2$ are the mean and variance of the feature in that class, and $\mu_j$ is its overall mean. The score is 0 when all class means are equal and grows as the classes move apart. Because it is a ratio of variances, it has the same value before and after normalization.
+where $n_k$ is the number of products in class $k$, $\mu_{kj}$ and $\sigma_{kj}^2$ are the mean and variance of the feature in that class, and $\mu_j$ is the mean of all products. The score is 0 if all class means are equal, and it gets larger when the class means are further apart. Normalization does not change the score, because it is a ratio of two variances.
 
 **Table 5.** Features ranked by Fisher distance, with the mean z-score of each class.
 
@@ -25,11 +25,13 @@ where $n_k$ is the number of products in class $k$, $\mu_{kj}$ and $\sigma_{kj}^
 | 7 | Carbohydrates | 0.033 | −0.11 | 0.04 | −0.27 | 0.15 |
 | 8 | Salt | 0.022 | −0.22 | 0.59 | 0.08 | −0.01 |
 
-Fat separates the classes best, followed by energy, saturated fat and sugars (Table 5). The other four features score below 0.05. All scores are low: even for fat, the variance within the classes is more than four times the variance between them. No single nutrient is therefore enough to separate the NOVA groups.
+Fat separates the classes best, followed by energy, saturated fat and sugars (Table 5). The other four features have scores below 0.05. However, all scores are low. Even for fat, the variance within the classes is more than four times the variance between them. This means that one nutrient alone cannot separate the NOVA groups.
 
-The class means show that the three highest scores come mainly from NOVA 2. Its mean fat content lies 2.1 standard deviations above the overall mean, whereas the means of the other three classes lie between −0.42 and 0.07. NOVA 3 and NOVA 4 are close on every feature; they differ most in sugars (0.47 standard deviations) and carbohydrates (0.42).
+The class means show that the three highest scores come mainly from NOVA 2. The mean fat of NOVA 2 is 2.1 standard deviations above the overall mean, and the means of the other three classes are between −0.42 and 0.07. NOVA 3 and NOVA 4 are close to each other in every feature. Their largest differences are in sugars (0.47 standard deviations) and carbohydrates (0.42).
 
-The ranking differs from that of the correlations with the NOVA group (Figure 4), because the two measures capture different things. Energy has a correlation of only 0.12 but the second highest Fisher distance: its mean is highest in NOVA 2, in the middle of the scale, and the Fisher distance does not depend on the order of the classes. Salt shows the opposite pattern, with the highest correlation (0.30) and the lowest Fisher distance. NOVA 2 includes both table salt, with about 100 g of salt per 100 g, and oils and butters with almost none, so the variance of salt within this class is 17 times its overall variance. Such extreme values strongly affect the Fisher distance, which is based on means and variances, but not Spearman correlation, which is based on ranks.
+This ranking is different from the correlations with the NOVA group (Figure 4), because the two methods measure different things. Energy has a correlation of only 0.12, but it has the second highest Fisher distance. Its mean is highest in NOVA 2, which is not at the end of the NOVA scale, and the Fisher distance does not depend on the order of the classes.
+
+Salt is the opposite case. It has the highest correlation (0.30) but the lowest Fisher distance. NOVA 2 includes table salt, with about 100 g of salt per 100 g, but also oils and butters with almost no salt. The variance of salt within this class is therefore 17 times its overall variance. These extreme values have a strong effect on the Fisher distance, because it uses means and variances. They have less effect on Spearman correlation, because it uses ranks.
 
 ## References
 
