@@ -1,0 +1,9 @@
+# Raw Open Food Facts export (about 1.6 GB compressed)
+data/raw/
+
+# Python and Jupyter
+__pycache__/
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
