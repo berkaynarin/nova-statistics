@@ -1,6 +1,6 @@
 # nova-statistics
 
-Term project for the Statistical Data Analysis course: *How Well Do Nutrient Profiles Separate NOVA Processing Groups? A Statistical Analysis of Open Food Facts*.
+*How Well Do Nutrient Profiles Separate NOVA Processing Groups? A Statistical Analysis of Open Food Facts*.
 
 The project uses classical statistical methods to measure how well 8 nutrient values per 100 g separate the 4 NOVA food processing groups.
 
